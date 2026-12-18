@@ -5,6 +5,7 @@ import { useData } from '../hooks/useData'
 import { usePkr } from '../hooks/usePkr'
 import { PnlByCoin } from '../components/PnlByCoin'
 import { TpProgress } from '../components/TpProgress'
+import { RateEditor } from '../components/RateEditor'
 import { pct, pkr, pnlClass, price, qty, usd } from '../lib/format'
 
 function Stat({ label, value, sub, rate }: { label: string; value: number; sub?: string; rate: number | null }) {
@@ -22,7 +23,7 @@ export function Portfolio() {
   const { positions, summary, tickers, updatedAt, loading } = usePortfolio()
   const { error, targets } = useData()
   const fx = usePkr()
-  const rate = fx?.rate ?? null
+  const rate = fx.rate
   const open = positions.filter((p) => p.quantity > 0)
   const closed = positions.filter((p) => p.quantity === 0)
 
@@ -39,9 +40,9 @@ export function Portfolio() {
           {usd(summary.total, { sign: true })}
           {rate != null && <> · {pkr(summary.total, rate, { sign: true })}</>} total P&amp;L
         </div>
-        {rate != null && (
-          <div className="mt-1 text-[11px] text-muted">1 USDT = {rate.toFixed(2)} PKR</div>
-        )}
+        <div className="mt-1.5">
+          <RateEditor fx={fx} />
+        </div>
         {error && <div className="mt-3 text-xs text-down">Sync error: {error}</div>}
       </section>
 

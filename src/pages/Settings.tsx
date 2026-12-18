@@ -1,11 +1,14 @@
 import { PageHeader } from '../components/Layout'
 import { useAuth } from '../hooks/useAuth'
 import { useData } from '../hooks/useData'
+import { usePkr } from '../hooks/usePkr'
+import { RateEditor } from '../components/RateEditor'
 import { supabase } from '../lib/supabase'
 
 export function Settings() {
   const { session } = useAuth()
   const { trades, reload } = useData()
+  const fx = usePkr()
 
   return (
     <div>
@@ -13,6 +16,10 @@ export function Settings() {
       <section className="card divide-y divide-line">
         <Row label="Signed in as" value={session?.user.email ?? '—'} />
         <Row label="Currency" value="USDT" />
+        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-sm">
+          <span className="text-muted">PKR rate</span>
+          <RateEditor fx={fx} className="text-right" />
+        </div>
         <Row label="Cost method" value="Average cost" />
         <Row label="Wallet" value="Exodus" />
         <Row label="Trades" value={String(trades.length)} />
