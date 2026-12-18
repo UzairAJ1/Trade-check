@@ -9,10 +9,8 @@ import { usePrices } from '../hooks/usePrices'
 import type { Interval } from '../lib/binance'
 import { date, pct, pnlClass, price, qty, usd } from '../lib/format'
 import { realizedPerSell } from '../lib/pnl'
+import { resolveTargets } from '../lib/targets'
 
-// Used until you set your own take-profit / stop-loss for the coin.
-const DEFAULT_TP = 0.1
-const DEFAULT_SL = 0.05
 
 export function Coin() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
@@ -30,8 +28,7 @@ export function Coin() {
 
   const isOpen = !!pos && pos.quantity > 0 && !!pos.openedAt
   const entry = pos?.avgCost ?? 0
-  const tp = target?.take_profit ?? entry * (1 + DEFAULT_TP)
-  const sl = target?.stop_loss ?? entry * (1 - DEFAULT_SL)
+  const { tp, sl } = resolveTargets(entry, target)
 
   const chartPosition = useMemo(
     () => (isOpen ? { openedAt: pos!.openedAt!, entry, takeProfit: tp, stopLoss: sl } : null),

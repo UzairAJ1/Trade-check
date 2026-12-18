@@ -34,3 +34,14 @@ export function toLocalInput(iso: string): string {
   const off = d.getTimezoneOffset() * 60000
   return new Date(d.getTime() - off).toISOString().slice(0, 16)
 }
+
+/** PKR amount from a USDT amount, e.g. "Rs 12,345" or "+Rs 1.2M". */
+export function pkr(usdt: number, rate: number, opts: { sign?: boolean; compact?: boolean } = {}): string {
+  const n = usdt * rate
+  const abs = Math.abs(n)
+  const s = opts.compact && abs >= 1e5
+    ? abs.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })
+    : abs.toLocaleString('en-US', { maximumFractionDigits: abs < 100 ? 2 : 0 })
+  const sign = n < 0 ? '-' : opts.sign && n > 0 ? '+' : ''
+  return `${sign}Rs ${s}`
+}

@@ -2,13 +2,17 @@ import { Link } from 'react-router-dom'
 import { CoinIcon } from '../components/CoinIcon'
 import { usePortfolio } from '../hooks/usePortfolio'
 import { useData } from '../hooks/useData'
-import { pct, pnlClass, price, qty, usd } from '../lib/format'
+import { usePkr } from '../hooks/usePkr'
+import { PnlByCoin } from '../components/PnlByCoin'
+import { TpProgress } from '../components/TpProgress'
+import { pct, pkr, pnlClass, price, qty, usd } from '../lib/format'
 
-function Stat({ label, value, sub }: { label: string; value: number; sub?: string }) {
+function Stat({ label, value, sub, rate }: { label: string; value: number; sub?: string; rate: number | null }) {
   return (
     <div className="card p-4">
       <div className="text-xs font-medium uppercase tracking-wider text-muted">{label}</div>
       <div className={`mt-1.5 text-lg font-semibold tabular-nums ${pnlClass(value)}`}>{usd(value, { sign: true })}</div>
+      {rate != null && <div className={`text-sm tabular-nums ${pnlClass(value)}`}>{pkr(value, rate, { sign: true })}</div>}
       {sub && <div className={`text-xs tabular-nums ${pnlClass(value)}`}>{sub}</div>}
     </div>
   )
@@ -16,7 +20,9 @@ function Stat({ label, value, sub }: { label: string; value: number; sub?: strin
 
 export function Portfolio() {
   const { positions, summary, tickers, updatedAt, loading } = usePortfolio()
-  const { error } = useData()
+  const { error, targets } = useData()
+  const fx = usePkr()
+  const rate = fx?.rate ?? null
   const open = positions.filter((p) => p.quantity > 0)
   const closed = positions.filter((p) => p.quantity === 0)
 
@@ -28,18 +34,27 @@ export function Portfolio() {
           {summary.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           <span className="ml-2 text-lg font-normal text-muted">USDT</span>
         </div>
+        {rate != null && <div className="mt-1 text-sm text-muted tabular-nums">≈ {pkr(summary.value, rate)}</div>}
         <div className={`mt-2 text-sm tabular-nums ${pnlClass(summary.total)}`}>
-          {usd(summary.total, { sign: true })} total P&amp;L
+          {usd(summary.total, { sign: true })}
+          {rate != null && <> · {pkr(summary.total, rate, { sign: true })}</>} total P&amp;L
         </div>
+        {rate != null && (
+          <div className="mt-1 text-[11px] text-muted">1 USDT = {rate.toFixed(2)} PKR</div>
+        )}
         {error && <div className="mt-3 text-xs text-down">Sync error: {error}</div>}
       </section>
 
       <section className="mb-6 grid grid-cols-2 gap-3">
-        <Stat label="Unrealized" value={summary.unrealized} sub={pct(summary.unrealizedPct)} />
-        <Stat label="Realized" value={summary.realized} />
+        <Stat label="Unrealized" value={summary.unrealized} sub={pct(summary.unrealizedPct)} rate={rate} />
+        <Stat label="Realized" value={summary.realized} rate={rate} />
       </section>
 
       {open.length > 0 && <Allocation positions={open} total={summary.value} />}
+
+      <TpProgress positions={open} targets={targets} />
+
+      {positions.length > 0 && <PnlByCoin positions={positions} rate={rate} />}
 
       <section className="card overflow-hidden">
         <div className="flex items-center justify-between px-4 pb-2 pt-4 text-xs font-medium uppercase tracking-wider text-muted">
