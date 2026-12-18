@@ -12,7 +12,7 @@ export function Settings() {
 
   return (
     <div>
-      <PageHeader title="Settings" />
+      <PageHeader back title="Settings" />
       <section className="card divide-y divide-line">
         <Row label="Signed in as" value={session?.user.email ?? '—'} />
         <Row label="Currency" value="USDT" />

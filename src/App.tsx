@@ -7,6 +7,7 @@ import { lazy, Suspense } from 'react'
 import { History } from './pages/History'
 import { Login } from './pages/Login'
 import { Markets } from './pages/Markets'
+import { Notes } from './pages/Notes'
 import { Portfolio } from './pages/Portfolio'
 import { Settings } from './pages/Settings'
 import { TradeForm } from './pages/TradeForm'
@@ -24,6 +25,7 @@ function Gate() {
           <Route index element={<Portfolio />} />
           <Route path="history" element={<History />} />
           <Route path="markets" element={<Markets />} />
+          <Route path="notes" element={<Notes />} />
           <Route path="settings" element={<Settings />} />
           <Route path="coin/:symbol" element={<Suspense fallback={<div className="py-20 text-center text-muted">Loading…</div>}><Coin /></Suspense>} />
           <Route path="trade/new" element={<TradeForm />} />

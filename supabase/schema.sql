@@ -44,3 +44,21 @@ create policy "own trades" on public.trades
 drop policy if exists "own targets" on public.targets;
 create policy "own targets" on public.targets
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Notes: free-form trading notes, optionally tagged with a coin.
+create table if not exists public.notes (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  symbol     text check (symbol is null or symbol = upper(symbol)),
+  body       text not null check (length(body) between 1 and 5000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists notes_user_time on public.notes (user_id, created_at desc);
+
+grant select, insert, update, delete on public.notes to authenticated;
+revoke all on public.notes from anon;
+alter table public.notes enable row level security;
+drop policy if exists "own notes" on public.notes;
+create policy "own notes" on public.notes
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

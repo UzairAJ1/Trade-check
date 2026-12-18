@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CoinIcon } from '../components/CoinIcon'
+import { SettingsButton } from '../components/Layout'
 import { usePortfolio } from '../hooks/usePortfolio'
 import { useData } from '../hooks/useData'
 import { usePkr } from '../hooks/usePkr'
@@ -29,7 +30,10 @@ export function Portfolio() {
 
   return (
     <div>
-      <section className="pb-6 pt-6 text-center">
+      <div className="-mb-4 flex justify-end">
+        <SettingsButton />
+      </div>
+      <section className="pb-6 pt-2 text-center">
         <div className="text-sm text-muted">Portfolio balance</div>
         <div className="mt-2 text-4xl font-light tracking-tight tabular-nums sm:text-5xl">
           {summary.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
