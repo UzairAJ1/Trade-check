@@ -80,3 +80,23 @@ alter table public.withdrawals enable row level security;
 drop policy if exists "own withdrawals" on public.withdrawals;
 create policy "own withdrawals" on public.withdrawals
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Investments: money you put into the account (deposits). Amount is USDT; amount_pkr is what you
+-- typed if you entered it in rupees, so the PKR figure doesn't drift when the rate changes.
+create table if not exists public.investments (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  amount      numeric not null check (amount > 0),                        -- USDT
+  amount_pkr  numeric check (amount_pkr > 0),
+  note        text,
+  executed_at timestamptz not null default now(),
+  created_at  timestamptz not null default now()
+);
+create index if not exists investments_user_time on public.investments (user_id, executed_at desc);
+
+grant select, insert, update, delete on public.investments to authenticated;
+revoke all on public.investments from anon;
+alter table public.investments enable row level security;
+drop policy if exists "own investments" on public.investments;
+create policy "own investments" on public.investments
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

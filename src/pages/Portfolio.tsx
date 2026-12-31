@@ -10,6 +10,7 @@ import { RateEditor } from '../components/RateEditor'
 import { CashCard } from '../components/CashCard'
 import { TradeBars } from '../components/TradeBars'
 import { useWithdrawals } from '../hooks/useWithdrawals'
+import { useInvestments } from '../hooks/useInvestments'
 import { salesProceeds, type PositionWithPrice } from '../lib/pnl'
 import { useMemo } from 'react'
 import { isCommodity } from '../lib/commodities'
@@ -30,6 +31,7 @@ export function Portfolio() {
   const { positions, summary, tickers, updatedAt, loading } = usePortfolio()
   const { error, targets, trades } = useData()
   const wd = useWithdrawals()
+  const inv = useInvestments()
   const fx = usePkr()
   const rate = fx.rate
   const open = positions.filter((p) => p.quantity > 0)
@@ -67,7 +69,7 @@ export function Portfolio() {
 
       <CashCard cash={cash} withdrawn={wd.total} withdrawals={wd.withdrawals} rate={rate} error={wd.error} onAdd={wd.addWithdrawal} onDelete={wd.deleteWithdrawal} />
 
-      <TradeBars trades={trades} rate={rate} />
+      <TradeBars trades={trades} investments={inv.investments} rate={rate} error={inv.error} onAdd={inv.addInvestment} onDelete={inv.deleteInvestment} />
 
       {open.length > 0 && <Allocation positions={open} total={summary.value} />}
 
