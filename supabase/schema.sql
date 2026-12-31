@@ -62,3 +62,21 @@ alter table public.notes enable row level security;
 drop policy if exists "own notes" on public.notes;
 create policy "own notes" on public.notes
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Withdrawals: USDT you took out of the account (e.g. to your bank). Paid from cash left after selling.
+create table if not exists public.withdrawals (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  amount      numeric not null check (amount > 0),                        -- USDT
+  note        text,
+  executed_at timestamptz not null default now(),
+  created_at  timestamptz not null default now()
+);
+create index if not exists withdrawals_user_time on public.withdrawals (user_id, executed_at desc);
+
+grant select, insert, update, delete on public.withdrawals to authenticated;
+revoke all on public.withdrawals from anon;
+alter table public.withdrawals enable row level security;
+drop policy if exists "own withdrawals" on public.withdrawals;
+create policy "own withdrawals" on public.withdrawals
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

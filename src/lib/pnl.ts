@@ -106,6 +106,20 @@ export function computePositions(trades: Trade[]): Map<string, Position> {
   return positions
 }
 
+/** Quantity of `symbol` held at `at` (ISO), ignoring trade `excludeId`; plus the first buy's time. */
+export function heldAt(trades: Trade[], symbol: string, at: string, excludeId?: string): { held: number; firstBuy: string | null } {
+  const time = Date.parse(at)
+  let held = 0
+  let firstBuy: string | null = null
+  for (const t of sortTrades(trades)) {
+    if (t.symbol !== symbol || t.id === excludeId) continue
+    if (t.side === 'buy' && firstBuy === null) firstBuy = t.executed_at
+    if (Date.parse(t.executed_at) > time) continue
+    held += t.side === 'buy' ? t.quantity : -t.quantity
+  }
+  return { held: Math.max(0, held), firstBuy }
+}
+
 /** Checks a whole trade list without throwing; returns an error message or null. */
 export function validateTrades(trades: Trade[]): string | null {
   try {
@@ -161,4 +175,9 @@ export function realizedPerSell(trades: Trade[]): Map<string, number> {
     if (t.side === 'sell') out.set(t.id, p.realized - before)
   }
   return out
+}
+
+/** USDT received from selling (after fees). Buys are assumed to be funded from outside the app. */
+export function salesProceeds(trades: Trade[]): number {
+  return trades.reduce((s, t) => (t.side === 'sell' ? s + t.quantity * t.price - t.fee : s), 0)
 }

@@ -10,6 +10,7 @@ import type { Interval } from '../lib/binance'
 import { date, pct, pnlClass, price, qty, usd } from '../lib/format'
 import { realizedPerSell } from '../lib/pnl'
 import { resolveTargets } from '../lib/targets'
+import { commodity } from '../lib/commodities'
 
 
 export function Coin() {
@@ -23,6 +24,7 @@ export function Coin() {
   const coinTrades = useMemo(() => trades.filter((t) => t.symbol === symbol), [trades, symbol])
   const perSell = useMemo(() => realizedPerSell(trades), [trades])
   const target = targets[symbol]
+  const metal = commodity(symbol)
 
   useEffect(() => localStorage.setItem('tc.interval', interval), [interval])
 
@@ -43,9 +45,19 @@ export function Coin() {
         back
         title=""
         right={
-          <Link to={`/trade/new?symbol=${symbol}`} className="btn-grad rounded-full px-4 py-2 text-sm font-semibold">
-            + Trade
-          </Link>
+          <div className="flex items-center gap-2">
+            {isOpen && (
+              <Link
+                to={`/trade/new?symbol=${symbol}&side=sell&qty=${pos!.quantity}`}
+                className="rounded-full bg-down px-4 py-2 text-sm font-semibold text-bg"
+              >
+                Sell
+              </Link>
+            )}
+            <Link to={`/trade/new?symbol=${symbol}`} className="btn-grad rounded-full px-4 py-2 text-sm font-semibold">
+              + Trade
+            </Link>
+          </div>
         }
       />
 
@@ -53,15 +65,15 @@ export function Coin() {
         <CoinIcon symbol={symbol} size={44} />
         <div className="flex-1">
           <div className="text-lg font-semibold">
-            {symbol}
-            <span className="text-muted">/USDT</span>
+            {metal ? metal.name : symbol}
+            <span className="text-muted">{metal ? ` · ${symbol} · per oz` : '/USDT'}</span>
           </div>
           <div className="tabular-nums">
             {live != null ? price(live) : '—'}
-            {ticker && <span className={`ml-2 text-sm ${pnlClass(ticker.changePct)}`}>{pct(ticker.changePct)} 24h</span>}
+            {ticker && !metal && <span className={`ml-2 text-sm ${pnlClass(ticker.changePct)}`}>{pct(ticker.changePct)} 24h</span>}
           </div>
         </div>
-        <div className="flex rounded-full bg-white/5 p-1 text-sm">
+        {!metal && <div className="flex rounded-full bg-white/5 p-1 text-sm">
           {(['1d', '1w'] as const).map((iv) => (
             <button
               key={iv}
@@ -71,16 +83,18 @@ export function Coin() {
               {iv === '1d' ? '1D' : '1W'}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
-      <div className="card mb-4 overflow-hidden p-2">
-        <CoinChart symbol={symbol} interval={interval} trades={coinTrades} position={chartPosition} livePrice={ticker?.price} />
-      </div>
+      {!metal && (
+        <div className="card mb-4 overflow-hidden p-2">
+          <CoinChart symbol={symbol} interval={interval} trades={coinTrades} position={chartPosition} livePrice={ticker?.price} />
+        </div>
+      )}
 
       {pos && (
         <section className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Cell label="Holding" value={`${qty(pos.quantity)} ${symbol}`} />
+          <Cell label="Holding" value={`${qty(pos.quantity)} ${metal ? 'oz' : symbol}`} />
           <Cell label="Avg entry" value={pos.quantity > 0 ? price(pos.avgCost) : '—'} />
           <Cell label="Value" value={usd(pos.value)} />
           <Cell label="Unrealized" value={`${usd(pos.unrealized, { sign: true })}`} sub={pct(pos.unrealizedPct)} tone={pos.unrealized} />

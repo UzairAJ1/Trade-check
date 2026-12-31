@@ -7,6 +7,11 @@ import { usePkr } from '../hooks/usePkr'
 import { PnlByCoin } from '../components/PnlByCoin'
 import { TpProgress } from '../components/TpProgress'
 import { RateEditor } from '../components/RateEditor'
+import { CashCard } from '../components/CashCard'
+import { useWithdrawals } from '../hooks/useWithdrawals'
+import { salesProceeds, type PositionWithPrice } from '../lib/pnl'
+import { useMemo } from 'react'
+import { isCommodity } from '../lib/commodities'
 import { pct, pkr, pnlClass, price, qty, usd } from '../lib/format'
 
 function Stat({ label, value, sub, rate }: { label: string; value: number; sub?: string; rate: number | null }) {
@@ -22,11 +27,14 @@ function Stat({ label, value, sub, rate }: { label: string; value: number; sub?:
 
 export function Portfolio() {
   const { positions, summary, tickers, updatedAt, loading } = usePortfolio()
-  const { error, targets } = useData()
+  const { error, targets, trades } = useData()
+  const wd = useWithdrawals()
   const fx = usePkr()
   const rate = fx.rate
   const open = positions.filter((p) => p.quantity > 0)
   const closed = positions.filter((p) => p.quantity === 0)
+  const cash = useMemo(() => Math.max(0, salesProceeds(trades) - wd.total), [trades, wd.total])
+  const balance = summary.value + cash
 
   return (
     <div>
@@ -36,10 +44,11 @@ export function Portfolio() {
       <section className="pb-6 pt-2 text-center">
         <div className="text-sm text-muted">Portfolio balance</div>
         <div className="mt-2 text-4xl font-light tracking-tight tabular-nums sm:text-5xl">
-          {summary.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           <span className="ml-2 text-lg font-normal text-muted">USDT</span>
         </div>
-        {rate != null && <div className="mt-1 text-sm text-muted tabular-nums">≈ {pkr(summary.value, rate)}</div>}
+        {rate != null && <div className="mt-1 text-sm text-muted tabular-nums">≈ {pkr(balance, rate)}</div>}
+        <div className="mt-1 text-xs text-muted tabular-nums">Holdings {usd(summary.value)} · Cash {usd(cash)}</div>
         <div className={`mt-2 text-sm tabular-nums ${pnlClass(summary.total)}`}>
           {usd(summary.total, { sign: true })}
           {rate != null && <> · {pkr(summary.total, rate, { sign: true })}</>} total P&amp;L
@@ -55,17 +64,28 @@ export function Portfolio() {
         <Stat label="Realized" value={summary.realized} rate={rate} />
       </section>
 
+      <CashCard cash={cash} withdrawn={wd.total} withdrawals={wd.withdrawals} rate={rate} error={wd.error} onAdd={wd.addWithdrawal} onDelete={wd.deleteWithdrawal} />
+
       {open.length > 0 && <Allocation positions={open} total={summary.value} />}
 
       <TpProgress positions={open} targets={targets} />
 
       {positions.length > 0 && <PnlByCoin positions={positions} rate={rate} />}
 
-      <section className="card overflow-hidden">
+      <section className="card mb-6 overflow-hidden">
         <div className="flex items-center justify-between px-4 pb-2 pt-4 text-xs font-medium uppercase tracking-wider text-muted">
           <span>Assets</span>
           <span>{updatedAt ? `Live · ${new Date(updatedAt).toLocaleTimeString()}` : 'Fetching prices…'}</span>
         </div>
+        {open.length > 0 && (
+          <div className="flex items-baseline justify-between px-4 pb-3">
+            <span className="text-sm text-muted">Total value</span>
+            <span className="text-right tabular-nums">
+              <span className="text-lg font-semibold">{usd(summary.value)}</span>
+              {rate != null && <span className="block text-xs text-muted">≈ {pkr(summary.value, rate)}</span>}
+            </span>
+          </div>
+        )}
         {loading && !positions.length ? (
           <div className="px-4 py-10 text-center text-sm text-muted">Loading…</div>
         ) : !positions.length ? (
@@ -75,47 +95,63 @@ export function Portfolio() {
               Add your first trade
             </Link>
           </div>
+        ) : !open.length ? (
+          <div className="border-t border-line px-4 py-8 text-center text-sm text-muted">No open positions. Everything is sold.</div>
         ) : (
           <ul>
-            {[...open, ...closed].map((p) => {
-              const chg = tickers[p.symbol]?.changePct
-              return (
-                <li key={p.symbol}>
-                  <Link to={`/coin/${p.symbol}`} className="flex items-center gap-3 border-t border-line px-4 py-3.5 transition hover:bg-white/[0.03]">
-                    <CoinIcon symbol={p.symbol} />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{p.symbol}</div>
-                      <div className="truncate text-xs text-muted tabular-nums">
-                        {p.price != null ? `${price(p.price)}` : '—'}
-                        {chg != null && <span className={`ml-1.5 ${pnlClass(chg)}`}>{pct(chg)}</span>}
-                      </div>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      {p.quantity > 0 ? (
-                        <>
-                          <div className="font-medium">{usd(p.value)}</div>
-                          <div className="text-xs text-muted">
-                            {qty(p.quantity)} {p.symbol}
-                          </div>
-                          <div className={`text-xs ${pnlClass(p.unrealized)}`}>
-                            {usd(p.unrealized, { sign: true })} ({pct(p.unrealizedPct)})
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-xs text-muted">Closed</div>
-                          <div className={`text-sm ${pnlClass(p.realized)}`}>{usd(p.realized, { sign: true })}</div>
-                        </>
-                      )}
-                    </div>
-                  </Link>
-                </li>
-              )
-            })}
+            {open.map((p) => (
+              <AssetRow key={p.symbol} p={p} chg={tickers[p.symbol]?.changePct} />
+            ))}
           </ul>
         )}
       </section>
+
+      {closed.length > 0 && (
+        <section className="card overflow-hidden">
+          <div className="px-4 pb-2 pt-4 text-xs font-medium uppercase tracking-wider text-muted">Previous assets</div>
+          <ul>
+            {closed.map((p) => (
+              <AssetRow key={p.symbol} p={p} chg={tickers[p.symbol]?.changePct} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
+  )
+}
+
+function AssetRow({ p, chg }: { p: PositionWithPrice; chg?: number }) {
+  return (
+    <li>
+      <Link to={`/coin/${p.symbol}`} className="flex items-center gap-3 border-t border-line px-4 py-3.5 transition hover:bg-white/[0.03]">
+        <CoinIcon symbol={p.symbol} />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">{p.symbol}</div>
+          <div className="truncate text-xs text-muted tabular-nums">
+            {p.price != null ? `${price(p.price)}` : '—'}
+            {chg != null && <span className={`ml-1.5 ${pnlClass(chg)}`}>{pct(chg)}</span>}
+          </div>
+        </div>
+        <div className="text-right tabular-nums">
+          {p.quantity > 0 ? (
+            <>
+              <div className="font-medium">{usd(p.value)}</div>
+              <div className="text-xs text-muted">
+                {qty(p.quantity)} {isCommodity(p.symbol) ? 'oz ' : ''}{p.symbol}
+              </div>
+              <div className={`text-xs ${pnlClass(p.unrealized)}`}>
+                {usd(p.unrealized, { sign: true })} ({pct(p.unrealizedPct)})
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-xs text-muted">Realized P&amp;L</div>
+              <div className={`text-sm ${pnlClass(p.realized)}`}>{usd(p.realized, { sign: true })}</div>
+            </>
+          )}
+        </div>
+      </Link>
+    </li>
   )
 }
 

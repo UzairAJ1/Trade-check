@@ -1,4 +1,5 @@
 // Binance public market data (no API key). Everything is quoted in USDT.
+import { fetchCommodityPrices, isCommodity } from './commodities'
 const BASE = 'https://data-api.binance.vision/api/v3'
 
 export type Interval = '1d' | '1w'
@@ -25,9 +26,19 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export async function fetchTickers(symbols: string[]): Promise<Record<string, Ticker>> {
-  const list = [...new Set(symbols.map((s) => s.toUpperCase()))].filter((s) => s !== 'USDT')
+  const all = [...new Set(symbols.map((s) => s.toUpperCase()))].filter((s) => s !== 'USDT')
+  const list = all.filter((s) => !isCommodity(s))
   const out: Record<string, Ticker> = { USDT: { price: 1, changePct: 0 } }
-  if (!list.length) return out
+  const metals = all.filter(isCommodity)
+  const metalsDone = metals.length
+    ? fetchCommodityPrices(metals).then((m) => {
+        for (const [s, price] of Object.entries(m)) out[s] = { price, changePct: 0 }
+      })
+    : Promise.resolve()
+  if (!list.length) {
+    await metalsDone
+    return out
+  }
   // Ask for all at once; if one symbol is unknown Binance rejects the whole call, so fall back to one by one.
   type Row = { symbol: string; openPrice: string; lastPrice: string }
   const toTicker = (r: Row): Ticker => {
@@ -48,6 +59,7 @@ export async function fetchTickers(symbols: string[]): Promise<Record<string, Ti
       }),
     )
   }
+  await metalsDone
   return out
 }
 
