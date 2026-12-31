@@ -57,7 +57,12 @@ export class OversellError extends Error {
 }
 
 export function sortTrades<T extends Trade>(trades: T[]): T[] {
-  return [...trades].sort((a, b) => a.executed_at.localeCompare(b.executed_at) || a.id.localeCompare(b.id))
+  // Compare real instants (DB and client timestamps differ in format), and at the
+  // same instant put buys before sells so a quick round trip never looks like an oversell.
+  const side = (t: Trade) => (t.side === 'buy' ? 0 : 1)
+  return [...trades].sort(
+    (a, b) => Date.parse(a.executed_at) - Date.parse(b.executed_at) || side(a) - side(b) || a.id.localeCompare(b.id),
+  )
 }
 
 function emptyPosition(symbol: string): Position {
