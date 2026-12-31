@@ -8,6 +8,7 @@ import { PnlByCoin } from '../components/PnlByCoin'
 import { TpProgress } from '../components/TpProgress'
 import { RateEditor } from '../components/RateEditor'
 import { CashCard } from '../components/CashCard'
+import { TradeBars } from '../components/TradeBars'
 import { useWithdrawals } from '../hooks/useWithdrawals'
 import { salesProceeds, type PositionWithPrice } from '../lib/pnl'
 import { useMemo } from 'react'
@@ -65,6 +66,8 @@ export function Portfolio() {
       </section>
 
       <CashCard cash={cash} withdrawn={wd.total} withdrawals={wd.withdrawals} rate={rate} error={wd.error} onAdd={wd.addWithdrawal} onDelete={wd.deleteWithdrawal} />
+
+      <TradeBars trades={trades} rate={rate} />
 
       {open.length > 0 && <Allocation positions={open} total={summary.value} />}
 
